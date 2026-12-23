@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { PageHead } from '../components/Ui.jsx';
 import { api, friendlyError } from '../lib/api.js';
-import { canListen, listen, speak, speechLang, stopSpeaking } from '../lib/speech.js';
+import { canListen, listen, listenLang, speak, speechLang, stopSpeaking } from '../lib/speech.js';
 
 export const TRANSLATE_LANGUAGES = [
   ['en', 'English'],
@@ -47,13 +47,15 @@ export default function Translator() {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState('en');
+  const [listeningLang, setListeningLang] = useState('en');
+  const [voiceNote, setVoiceNote] = useState('');
   const outputRef = useRef(null);
   const stopListenRef = useRef(null);
 
   const overLimit = text.length > MAX_CHARS;
   const sameLanguage = source !== 'auto' && source === target;
-  const spokenCode = source === 'auto' ? 'en' : source;
-  const spokenName = languageName(spokenCode);
+  const spokenCode = source === 'auto' ? voiceLang : source;
 
   useEffect(() => {
     return () => {
@@ -80,17 +82,28 @@ export default function Translator() {
       return;
     }
     setError('');
+    setVoiceNote('');
     stopSpeaking();
     setSpeaking(false);
     const base = text.trim() ? `${text.replace(/\s+$/, '')} ` : '';
+    setListeningLang(spokenCode);
     setListening(true);
     stopListenRef.current = listen({
-      lang: speechLang(spokenCode),
+      lang: listenLang(spokenCode),
       onTranscript: (transcript) => {
         setText(base + transcript);
         setResult(null);
       },
       onError: (err) => setError(err.message),
+      onNotice: (notice) => {
+        if (notice?.type === 'lang-fallback') {
+          const fromCode = String(notice.from || '').split('-')[0];
+          setListeningLang(String(notice.to || 'en-IN').split('-')[0]);
+          setVoiceNote(
+            `Voice input for ${languageName(fromCode)} is not available in this browser, so it is listening in English instead. Pick another “From” language or type the text.`
+          );
+        }
+      },
       onEnd: () => {
         setListening(false);
         stopListenRef.current = null;
@@ -98,9 +111,16 @@ export default function Translator() {
     });
   }
 
+  function changeVoiceLang(value) {
+    stopListening();
+    setVoiceLang(value);
+    setVoiceNote('');
+  }
+
   function changeSource(value) {
     stopListening();
     setSource(value);
+    setVoiceNote('');
     setResult(null);
   }
 
@@ -160,14 +180,18 @@ export default function Translator() {
     setText('');
     setResult(null);
     setError('');
+    setVoiceNote('');
     setCopied(false);
   }
 
   function useSample() {
     stopListening();
+    stopSpeaking();
+    setSpeaking(false);
     setText(SAMPLE);
     setResult(null);
     setError('');
+    setVoiceNote('');
   }
 
   async function handleCopy() {
@@ -272,6 +296,12 @@ export default function Translator() {
             </p>
           ) : null}
 
+          {voiceNote ? (
+            <p className="notice-warn" role="status">
+              {voiceNote}
+            </p>
+          ) : null}
+
           <div className="translator-actions">
             <button type="button" className="btn btn-primary btn-lg" onClick={handleTranslate} disabled={loading || overLimit || !text.trim()}>
               {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="languages" size={16} />}
@@ -280,6 +310,23 @@ export default function Translator() {
             <button type="button" className="btn btn-outline" onClick={toggleListen} disabled={loading}>
               <Icon name="mic" size={16} /> {listening ? 'Stop listening' : 'Voice input'}
             </button>
+            {source === 'auto' ? (
+              <label className="translator-voice-lang">
+                <span className="field-label">Speak in</span>
+                <select
+                  value={voiceLang}
+                  onChange={(e) => changeVoiceLang(e.target.value)}
+                  aria-label="Voice input language"
+                  disabled={loading}
+                >
+                  {TRANSLATE_LANGUAGES.map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <button type="button" className="btn btn-ghost" onClick={useSample} disabled={loading}>
               Try a sample
             </button>
@@ -290,8 +337,7 @@ export default function Translator() {
 
           {listening ? (
             <p className="field-note listening" role="status">
-              <span className="pulse-dot" aria-hidden="true" /> Listening in {spokenName}… speak now, then press “Stop listening”.
-              {source === 'auto' ? ' Pick a From language to speak in another language.' : ''}
+              <span className="pulse-dot" aria-hidden="true" /> Listening in {languageName(listeningLang)}… speak now, then press “Stop listening”.
             </p>
           ) : null}
 

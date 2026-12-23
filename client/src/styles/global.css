@@ -4100,6 +4100,33 @@ mark {
   gap: 8px;
 }
 
+.translator-voice-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.translator-voice-lang .field-label {
+  margin: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.translator-voice-lang select {
+  border: 0;
+  padding: 0 2px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--charcoal);
+  max-width: 120px;
+}
+
 .translator-card .field-note,
 .translator-result-card .field-note {
   margin: 0;
