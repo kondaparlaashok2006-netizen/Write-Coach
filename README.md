@@ -203,25 +203,25 @@ All endpoints accept and return JSON (except `/api/extract`, which takes a multi
 | `POST` | `/api/auth/register` | — | `{ name, email, password }` | `{ token, user }` — `409 email_taken` if the email exists |
 | `POST` | `/api/auth/login` | — | `{ email, password }` | `{ token, user }` — `401 invalid_credentials` otherwise |
 | `GET` | `/api/auth/me` | user | — | `{ user }` |
-| `GET` | `/api/auth/demo` | — | — | `{ accounts: [{ role, email, password, name }] }` |
+| `GET` | `/api/auth/demo` | — | — | `{ accounts: [{ role, label, email, password }] }` |
 | `POST` | `/api/analyze` | optional | `{ text, mode, language, dictionary? }` | `{ corrected, errors[], scores, readability, tone, vocabularySuggestions[], indianEnglish[], mock, language, mode }` |
 | `POST` | `/api/tools/{tool}` | — | tool-specific (see below) | tool-specific result with `mock` |
 | `POST` | `/api/chat` | — | `{ messages: [{ role: "user" \| "assistant", content }] }` | `{ reply, tip, mock }` |
 | `POST` | `/api/translate` | optional | `{ text, source?: "auto" or language code, target }` | `{ translation, source, detected_source, source_language, detected_language, target, target_language, note, mock }` |
 | `GET` | `/api/translate/languages` | — | — | `{ languages: [{ code, name }] }` — the 19 supported languages |
 | `POST` | `/api/extract` | — | multipart form field `file` (`.pdf`, `.docx`, `.txt`, `.md`, max 5 MB) | `{ filename, text, chars, pages?, truncated? }` |
-| `GET` | `/api/history` | user | — | `{ records: [...] }` — up to the last 60 saved checks |
-| `POST` | `/api/history` | user | one check record `{ id?, createdAt?, text, mode, language, corrected, scores, errors[], readability, tone, … }` | `{ record, records }` — saves and returns the list (oldest trimmed past 60) |
-| `DELETE` | `/api/me/data` | user | — | `{ ok: true, deleted: { history, memberships, progress } }` |
-| `GET` | `/api/progress` | user | — | `{ points, streak, lastDaily, dailyDone }` |
-| `PUT` | `/api/progress` | user | `{ points, streak, lastDaily?, dailyDone? }` | `{ points, streak, lastDaily, dailyDone }` — also mirrors points/streak to your class membership |
-| `POST` | `/api/classes` | teacher | `{ name }` | `{ class: { id, name, code, joined, shared } }` |
+| `GET` | `/api/history` | user | — | `{ items: [...] }` — up to the last 60 saved checks, newest first |
+| `POST` | `/api/history` | user | one check record `{ id?, createdAt?, text, mode, language, corrected, scores, errors[], readability, tone, … }` | `201` `{ item }` — saves the check and trims the account to the latest 60 |
+| `DELETE` | `/api/me/data` | user | — | `{ ok: true }` — deletes your saved history, class membership and progress |
+| `GET` | `/api/progress` | user | — | `{ progress: { points, streak, lastDaily, dailyDone } }` |
+| `PUT` | `/api/progress` | user | `{ points, streak, lastDaily?, dailyDone? }` | `{ progress: { points, streak, lastDaily, dailyDone } }` — also mirrors points/streak to your class membership |
+| `POST` | `/api/classes` | teacher | `{ name }` | `201` `{ class: { id, name, code, students, shared, createdAt } }` |
 | `GET` | `/api/classes` | teacher | — | `{ classes: [...] }` — your own classes only |
-| `GET` | `/api/class/me` | user | — | `{ membership, leaderboard }` — your class and the opted-in leaderboard |
+| `GET` | `/api/class/me` | user | — | `{ membership: { id, classId, className, classCode, optedIn, nickname, points, streak, joinedAt } \| null, leaderboard: [{ rank, name, points, you }] }` |
 | `POST` | `/api/class/join` | student | `{ code }` | `{ membership, leaderboard, alreadyJoined }` — `404 class_not_found` if the code is unknown |
-| `POST` | `/api/class/opt-in` | user | `{ share: boolean, nickname? }` | `{ membership, leaderboard }` |
+| `POST` | `/api/class/opt-in` | user | `{ share: boolean, nickname? }` | `{ membership, leaderboard }` — `400 not_in_class` if you have not joined a class |
 | `DELETE` | `/api/class/leave` | user | — | `{ ok: true }` |
-| `GET` | `/api/teacher/overview` | teacher | — | `{ classes, empty, students, joined, shared, checks, avgScore, topType, types, mistakes, focus, weeks, recent }` — real shared data only; `empty: true` until a joined student has opted in with at least one shared check |
+| `GET` | `/api/teacher/overview` | teacher | — | `{ classes, empty, students, joined, shared, checks, avgScore, topType, types: [{ type, count }], mistakes: [{ original, fix, type, label, students, times }], focus, weeks: [{ week, score, checks }], recent: [{ name, at, score }] }` — real shared data only; `empty: true` (zeros, empty lists) until a joined student has opted in with at least one shared check |
 
 **Tool bodies:**
 
