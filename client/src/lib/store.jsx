@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, readAuth } from './api.js';
 import { shiftKey, todayKey } from './utils.js';
 
 export const LANGUAGES = {
@@ -24,7 +25,6 @@ export const MODE_HINTS = {
 
 const DEFAULT_SETTINGS = { mode: 'formal', language: 'en' };
 const DEFAULT_PROGRESS = { points: 0, streak: 0, lastDaily: null, dailyDone: {} };
-const DEFAULT_CLASS = { joined: false, name: '' };
 
 function read(key, fallback) {
   try {
@@ -44,6 +44,18 @@ function write(key, value) {
   }
 }
 
+function remove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+function uniqueKey(record) {
+  return `${record?.createdAt || ''}|${String(record?.text || '').slice(0, 80)}`;
+}
+
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
@@ -57,11 +69,121 @@ export function StoreProvider({ children }) {
     return Array.isArray(list) ? list : [];
   });
   const [progress, setProgress] = useState(() => ({ ...DEFAULT_PROGRESS, ...(read('wc.progress', {}) || {}) }));
-  const [classInfo, setClassInfo] = useState(() => ({ ...DEFAULT_CLASS, ...(read('wc.class', {}) || {}) }));
   const [chat, setChatState] = useState(() => {
     const list = read('wc.chat', []);
     return Array.isArray(list) ? list : [];
   });
+  const [auth, setAuth] = useState(() => read('wc.auth', null));
+  const [guest, setGuest] = useState(() => read('wc.guest', false) === true);
+
+  const token = auth?.token || null;
+  const user = auth?.user || null;
+  const isLoggedIn = Boolean(token && user);
+
+  const applyHistory = useCallback((items) => {
+    const list = Array.isArray(items) ? items : [];
+    setHistory(list);
+    write('wc.history', list);
+    return list;
+  }, []);
+
+  const applyProgress = useCallback((value) => {
+    const next = { ...DEFAULT_PROGRESS, ...(value || {}) };
+    setProgress(next);
+    write('wc.progress', next);
+    return next;
+  }, []);
+
+  const syncFromServer = useCallback(async () => {
+    try {
+      const [h, p] = await Promise.all([api.history(), api.getProgress()]);
+      applyHistory(h?.items || []);
+      applyProgress(p?.progress || DEFAULT_PROGRESS);
+    } catch {
+      /* Offline or server down: the browser copy stays usable. */
+    }
+  }, [applyHistory, applyProgress]);
+
+  // Refresh the saved history and progress when the app opens with a saved login.
+  useEffect(() => {
+    if (readAuth()?.token) syncFromServer();
+  }, [syncFromServer]);
+
+  // When someone checks writing as a guest and then logs in, keep those checks on the account.
+  const carryGuestDataToServer = useCallback(async (localHistory, localProgress) => {
+    try {
+      const server = await api.history();
+      const existing = new Set((server?.items || []).map(uniqueKey));
+      const pending = (localHistory || []).filter((r) => r && r.text && !existing.has(uniqueKey(r))).slice(0, 25);
+      for (const record of pending) {
+        try {
+          await api.saveHistory(record);
+        } catch {
+          /* skip a record the server cannot use */
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    try {
+      const p = await api.getProgress();
+      const serverPoints = p?.progress?.points || 0;
+      if (serverPoints === 0 && (localProgress?.points || 0) > 0) {
+        await api.putProgress(localProgress);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const startSession = useCallback(
+    async (data, { carryGuest }) => {
+      write('wc.auth', data);
+      setAuth(data);
+      setGuest(false);
+      write('wc.guest', false);
+      if (carryGuest) {
+        await carryGuestDataToServer(history, progress);
+      }
+      await syncFromServer();
+      return data.user;
+    },
+    [carryGuestDataToServer, history, progress, syncFromServer]
+  );
+
+  const login = useCallback(
+    async (email, password) => {
+      const data = await api.login(email, password);
+      return startSession(data, { carryGuest: !isLoggedIn });
+    },
+    [isLoggedIn, startSession]
+  );
+
+  const register = useCallback(
+    async (name, email, password) => {
+      const data = await api.register(name, email, password);
+      return startSession(data, { carryGuest: true });
+    },
+    [startSession]
+  );
+
+  const continueAsGuest = useCallback(() => {
+    write('wc.guest', true);
+    setGuest(true);
+  }, []);
+
+  const logout = useCallback(() => {
+    remove('wc.auth');
+    remove('wc.guest');
+    remove('wc.history');
+    remove('wc.progress');
+    remove('wc.chat');
+    setAuth(null);
+    setGuest(false);
+    setHistory([]);
+    setProgress(DEFAULT_PROGRESS);
+    setChatState([]);
+  }, []);
 
   const saveSettings = useCallback((patch) => {
     setSettings((prev) => {
@@ -71,13 +193,32 @@ export function StoreProvider({ children }) {
     });
   }, []);
 
-  const addHistory = useCallback((record) => {
-    setHistory((prev) => {
-      const next = [record, ...prev].slice(0, 60);
-      write('wc.history', next);
-      return next;
-    });
-  }, []);
+  const addHistory = useCallback(
+    (record) => {
+      setHistory((prev) => {
+        const next = [record, ...prev].slice(0, 60);
+        write('wc.history', next);
+        return next;
+      });
+      if (token) {
+        api
+          .saveHistory(record)
+          .then((res) => {
+            const serverId = res?.item?.serverId;
+            if (!serverId) return;
+            setHistory((prev) => {
+              const next = prev.map((r) => (r.id === record.id ? { ...r, serverId } : r));
+              write('wc.history', next);
+              return next;
+            });
+          })
+          .catch(() => {
+            /* the check is still saved in this browser */
+          });
+      }
+    },
+    [token]
+  );
 
   const addDictionary = useCallback(
     (raw) => {
@@ -122,36 +263,34 @@ export function StoreProvider({ children }) {
       };
       setProgress(next);
       write('wc.progress', next);
+      if (token) {
+        api.putProgress(next).catch(() => {
+          /* saved in this browser; the server copy updates next time */
+        });
+      }
       return { awarded, already: false, points: next.points, streak };
     },
-    [progress]
+    [progress, token]
   );
-
-  const joinClass = useCallback((rawName) => {
-    const name = String(rawName || '').trim().slice(0, 28) || 'Student';
-    const next = { joined: true, name };
-    setClassInfo(next);
-    write('wc.class', next);
-    return next;
-  }, []);
-
-  const leaveClass = useCallback(() => {
-    const next = { joined: false, name: '' };
-    setClassInfo(next);
-    write('wc.class', next);
-  }, []);
 
   const setChat = useCallback((messages) => {
     setChatState(messages);
     write('wc.chat', messages);
   }, []);
 
-  const deleteAllData = useCallback(() => {
+  const deleteAllData = useCallback(async () => {
+    if (isLoggedIn) {
+      try {
+        await api.deleteServerData();
+      } catch {
+        /* still clear this device */
+      }
+    }
     try {
       const keys = [];
       for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('wc.')) keys.push(k);
+        if (k && k.startsWith('wc.') && k !== 'wc.auth' && k !== 'wc.guest') keys.push(k);
       }
       keys.forEach((k) => localStorage.removeItem(k));
     } catch {
@@ -161,10 +300,9 @@ export function StoreProvider({ children }) {
     setDictionary([]);
     setHistory([]);
     setProgress(DEFAULT_PROGRESS);
-    setClassInfo(DEFAULT_CLASS);
     setChatState([]);
-    window.location.assign('/');
-  }, []);
+    window.location.assign(isLoggedIn ? '/dashboard' : '/');
+  }, [isLoggedIn]);
 
   const value = useMemo(
     () => ({
@@ -177,12 +315,18 @@ export function StoreProvider({ children }) {
       addHistory,
       progress,
       completeDaily,
-      classInfo,
-      joinClass,
-      leaveClass,
       chat,
       setChat,
       deleteAllData,
+      user,
+      token,
+      isLoggedIn,
+      guest,
+      login,
+      register,
+      continueAsGuest,
+      logout,
+      syncFromServer,
     }),
     [
       settings,
@@ -194,12 +338,18 @@ export function StoreProvider({ children }) {
       addHistory,
       progress,
       completeDaily,
-      classInfo,
-      joinClass,
-      leaveClass,
       chat,
       setChat,
       deleteAllData,
+      user,
+      token,
+      isLoggedIn,
+      guest,
+      login,
+      register,
+      continueAsGuest,
+      logout,
+      syncFromServer,
     ]
   );
 

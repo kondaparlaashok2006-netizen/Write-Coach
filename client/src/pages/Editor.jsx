@@ -459,8 +459,8 @@ export default function Editor() {
             ) : null}
 
             <p className="field-note privacy-inline">
-              <Icon name="lock" size={12} /> Files are read on your device (PDF, Word .docx or .txt, up to 5 MB). Only the text is sent for
-              checking.
+              <Icon name="lock" size={12} /> PDF and Word (.docx) files are read on the server with pypdf and python-docx; .txt files stay in
+              your browser (up to 5 MB). Only the extracted text is checked.
             </p>
           </section>
 

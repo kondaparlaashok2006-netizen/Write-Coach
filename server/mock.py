@@ -251,3 +251,21 @@ def mock_tool(tool, input=None):
         }
 
     return {}
+
+
+def mock_translate(text, source="auto", target="en"):
+    """Demo-mode translation: clearly marked sample text, never presented as a real translation."""
+    names = {
+        "en": "English", "hi": "Hindi", "te": "Telugu", "ta": "Tamil", "kn": "Kannada", "ml": "Malayalam",
+        "mr": "Marathi", "bn": "Bengali", "gu": "Gujarati", "pa": "Punjabi", "or": "Odia", "ur": "Urdu",
+        "as": "Assamese", "fr": "French", "de": "German", "es": "Spanish", "ar": "Arabic", "zh": "Chinese",
+        "ja": "Japanese",
+    }
+    name = names.get(target, target)
+    detected = source if source != "auto" else ("en" if re.search(r"[A-Za-z]", text or "") else "hi")
+    snippet = " ".join((text or "").split())[:400]
+    return {
+        "translation": f"[Demo translation into {name}] {snippet}",
+        "detected_source": detected,
+        "note": f"Demo mode (LLM_MOCK) — this is sample text, not a real {name} translation.",
+    }

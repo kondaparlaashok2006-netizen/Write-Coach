@@ -1,24 +1,26 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import LogoMark from './Logo.jsx';
 import { useStore } from '../lib/store.jsx';
 
 const NAV = [
   { to: '/', label: 'Editor', icon: 'edit', end: true },
+  { to: '/translator', label: 'Translator', icon: 'languages' },
   { to: '/learn', label: 'Learn', icon: 'book' },
   { to: '/tools', label: 'Tools', icon: 'tool' },
   { to: '/dashboard', label: 'Dashboard', icon: 'chart' },
   { to: '/class', label: 'Class', icon: 'users' },
-  { to: '/teacher', label: 'Teacher', icon: 'school' },
+  { to: '/teacher', label: 'Teacher', icon: 'school', teacherOnly: true },
 ];
 
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [installEvent, setInstallEvent] = useState(null);
-  const { deleteAllData } = useStore();
+  const { deleteAllData, user, isLoggedIn, guest, logout } = useStore();
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     setOpen(false);
@@ -51,6 +53,14 @@ export default function Layout() {
     setInstallEvent(null);
   }
 
+  function handleLogout() {
+    logout();
+    navigate('/login', { replace: true });
+  }
+
+  const navItems = NAV.filter((item) => !item.teacherOnly || user?.role === 'teacher');
+  const initial = (user?.name || '?').trim().slice(0, 1).toUpperCase();
+
   return (
     <div className={`app-shell${open ? ' nav-open' : ''}`}>
       <a className="skip-link" href="#main">
@@ -74,7 +84,7 @@ export default function Layout() {
         </div>
 
         <nav className="nav">
-          {NAV.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -89,9 +99,43 @@ export default function Layout() {
         </nav>
 
         <div className="sidebar-foot">
+          <div className="sidebar-account">
+            {isLoggedIn ? (
+              <>
+                <span className="account-avatar" aria-hidden="true">
+                  {initial}
+                </span>
+                <span className="account-info">
+                  <strong className="account-name">{user.name}</strong>
+                  <span className="account-role">{user.role === 'teacher' ? 'Teacher account' : 'Student account'}</span>
+                </span>
+                <button type="button" className="btn-account-logout" onClick={handleLogout} aria-label="Log out" title="Log out">
+                  <Icon name="logout" size={15} />
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="account-avatar guest" aria-hidden="true">
+                  <Icon name="sparkle" size={15} />
+                </span>
+                <span className="account-info">
+                  <strong className="account-name">Guest</strong>
+                  <span className="account-role">Not logged in</span>
+                </span>
+                <Link to="/login" className="btn btn-outline btn-sm" onClick={() => setOpen(false)}>
+                  Log in
+                </Link>
+              </>
+            )}
+          </div>
+
           <p className="privacy-note">
             <Icon name="lock" size={13} />
-            <span>Your drafts, history and scores stay in this browser. Only the text you check is sent to the AI service.</span>
+            {isLoggedIn ? (
+              <span>Your checks and progress are saved to your account on this server. Only the text you check is sent to the AI service.</span>
+            ) : (
+              <span>Your drafts, history and scores stay in this browser. Only the text you check is sent to the AI service.</span>
+            )}
           </p>
 
           {installEvent ? (
@@ -103,7 +147,11 @@ export default function Layout() {
 
           {confirming ? (
             <div className="confirm-box" role="alertdialog" aria-label="Delete all data">
-              <p>Delete your history, dictionary, points and settings from this device?</p>
+              <p>
+                {isLoggedIn
+                  ? 'Delete your history, dictionary, points and settings from this device and your account? This cannot be undone.'
+                  : 'Delete your history, dictionary, points and settings from this device?'}
+              </p>
               <div className="confirm-actions">
                 <button type="button" className="btn btn-danger btn-sm" onClick={deleteAllData}>
                   Yes, delete everything

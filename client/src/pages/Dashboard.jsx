@@ -68,7 +68,7 @@ const PRACTISE_NEXT = {
 };
 
 export default function Dashboard() {
-  const { history, progress } = useStore();
+  const { history, progress, isLoggedIn, guest } = useStore();
 
   const stats = useMemo(() => {
     const list = history || [];
@@ -164,6 +164,37 @@ export default function Dashboard() {
   const doneToday = Boolean(progress.dailyDone?.[todayKey()]);
   const hasMock = (history || []).some((r) => r.mock);
 
+  if (!isLoggedIn) {
+    return (
+      <div className="page-dashboard">
+        <PageHead
+          kicker="Dashboard"
+          title="Your progress, one check at a time"
+          lede="Saved history, progress charts and streaks are part of your WriteCoach account."
+        />
+        <div className="card empty-card">
+          <span className="empty-icon" aria-hidden="true">
+            <Icon name="lock" size={22} />
+          </span>
+          <h2>Log in to see your progress</h2>
+          <p className="muted">
+            The dashboard, saved history and streaks are saved to your account. Log in or register to keep your checks and watch your scores
+            move.
+            {guest ? ' You are browsing as a guest — your checks stay in this browser only.' : ''}
+          </p>
+          <div className="quiz-actions">
+            <Link to="/login" className="btn btn-primary">
+              <Icon name="arrowRight" size={15} /> Log in or register
+            </Link>
+            <Link to="/" className="btn btn-ghost">
+              Back to the Editor
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!stats.list.length) {
     return (
       <div className="page-dashboard">
@@ -178,7 +209,7 @@ export default function Dashboard() {
           </span>
           <h2>Nothing to show yet</h2>
           <p className="muted">
-            Head to the Editor and check a paragraph. Every check is saved in this browser and becomes a point on your progress chart.
+            Head to the Editor and check a paragraph. Every check is saved to your account and becomes a point on your progress chart.
           </p>
           <div className="quiz-actions">
             <Link to="/" className="btn btn-primary">
@@ -214,7 +245,7 @@ export default function Dashboard() {
         <div className="card kpi-card">
           <span className="kpi-label">Checks done</span>
           <strong className="kpi-value">{stats.list.length}</strong>
-          <span className="kpi-sub">all time, on this device</span>
+          <span className="kpi-sub">all time, saved to your account</span>
         </div>
         <div className="card kpi-card">
           <span className="kpi-label">Writing score</span>
@@ -326,7 +357,7 @@ export default function Dashboard() {
           </p>
         )}
         <p className="field-note">
-          <Icon name="info" size={12} /> Grouped from your saved checks on this device. Mistakes marked “2 times” or more are the ones worth
+          <Icon name="info" size={12} /> Grouped from your saved checks. Mistakes marked “2 times” or more are the ones worth
           practising first.
         </p>
       </section>
@@ -453,7 +484,7 @@ export default function Dashboard() {
       </div>
 
       <p className="field-note dashboard-foot">
-        <Icon name="lock" size={12} /> All of this is stored only in this browser. Delete it any time with “Delete my data” in the sidebar.
+        <Icon name="lock" size={12} /> Your checks and progress are saved to your account (and a browser copy keeps the page fast). Delete them any time with “Delete my data” in the sidebar.
       </p>
     </div>
   );

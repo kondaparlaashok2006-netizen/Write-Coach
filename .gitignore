@@ -23,3 +23,9 @@ Thumbs.db
 
 # Vercel CLI link and local token file
 .vercel
+
+# Local SQLite database
+server/*.db
+server/*.db-journal
+server/*.db-wal
+server/*.db-shm

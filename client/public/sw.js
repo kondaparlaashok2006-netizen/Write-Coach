@@ -1,5 +1,5 @@
 /* WriteCoach service worker — lets the app install as an app and open without a network. */
-const CACHE = 'writecoach-shell-v2';
+const CACHE = 'writecoach-shell-v3';
 const SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

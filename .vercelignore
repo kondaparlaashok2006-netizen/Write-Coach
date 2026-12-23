@@ -8,3 +8,4 @@ server/__pycache__
 venv
 extension
 *.log
+server/*.db

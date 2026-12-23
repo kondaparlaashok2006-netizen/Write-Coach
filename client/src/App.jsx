@@ -1,7 +1,10 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import Icon from './components/Icon.jsx';
+import { useStore } from './lib/store.jsx';
+import Login from './pages/Login.jsx';
 import Editor from './pages/Editor.jsx';
+import Translator from './pages/Translator.jsx';
 import Learn from './pages/Learn.jsx';
 import Tools from './pages/Tools.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -23,12 +26,27 @@ function NotFound() {
   );
 }
 
+/** Only logged-in users and guests who chose “Continue without login” get past the login page. */
+function RequireAccess({ children }) {
+  const { isLoggedIn, guest } = useStore();
+  if (!isLoggedIn && !guest) return <Navigate to="/login" replace />;
+  return children;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route path="/login" element={<Login />} />
+      <Route
+        element={
+          <RequireAccess>
+            <Layout />
+          </RequireAccess>
+        }
+      >
         <Route path="/" element={<Editor />} />
         <Route path="/editor" element={<Editor />} />
+        <Route path="/translator" element={<Translator />} />
         <Route path="/learn" element={<Learn />} />
         <Route path="/tools" element={<Tools />} />
         <Route path="/dashboard" element={<Dashboard />} />

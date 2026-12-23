@@ -1,6 +1,6 @@
 """Calls Gemini or Groq from the server so the API key never reaches the browser.
 
-Standard library only (urllib) for the HTTP calls; Flask is not needed here.
+Standard library only (urllib) for the HTTP calls; no provider SDK is needed here.
 """
 import http.client
 import json

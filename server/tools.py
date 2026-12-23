@@ -5,6 +5,16 @@ import re
 from llm import generate_json
 from mock import mock_tool
 from normalize import ValidationError, array, coalesce, is_obj, string_list, to_str
+from schemas import (
+    RawEmailReply,
+    RawExamReply,
+    RawInterviewReply,
+    RawParaphraseReply,
+    RawResumeReply,
+    RawTeluguReply,
+    RawVocabReply,
+    validate_raw,
+)
 
 SYSTEM_PROMPT = (
     "You are WriteCoach, a careful writing coach for Indian college students preparing for exams, placements and everyday writing. "
@@ -24,8 +34,7 @@ def _opt_list(raw, key):
 
 
 def normalize_email(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawEmailReply, raw)
     body = req(raw.get("body"), "body", 4000)
     return {
         "subject": to_str(raw.get("subject"), max=200),
@@ -35,8 +44,7 @@ def normalize_email(raw):
 
 
 def normalize_resume(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawResumeReply, raw)
     improved = []
     for item in array(raw.get("improved"), "improved"):
         if not is_obj(item):
@@ -51,8 +59,7 @@ def normalize_resume(raw):
 
 
 def normalize_interview(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawInterviewReply, raw)
     return {
         "polished": req(coalesce(raw, "polished", "answer"), "polished", 4000),
         "tips": string_list(_opt_list(raw, "tips"), max=4, max_len=240),
@@ -60,8 +67,7 @@ def normalize_interview(raw):
 
 
 def normalize_telugu(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawTeluguReply, raw)
     return {
         "english": req(coalesce(raw, "english", "translation"), "english", 4000),
         "notes": string_list(_opt_list(raw, "notes"), max=5, max_len=300),
@@ -69,8 +75,7 @@ def normalize_telugu(raw):
 
 
 def normalize_vocab(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawVocabReply, raw)
     seen = set()
     words = []
     for item in array(raw.get("words"), "words"):
@@ -90,8 +95,7 @@ def normalize_vocab(raw):
 
 
 def normalize_exam(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawExamReply, raw)
     est = raw.get("estimate") if is_obj(raw.get("estimate")) else {}
     band = to_str(est.get("band"), max=60)
     if band and not re.match(r"^estimate", band, re.I):
@@ -109,8 +113,7 @@ def normalize_exam(raw):
 
 
 def normalize_paraphrase(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawParaphraseReply, raw)
     return {
         "paraphrased": req(coalesce(raw, "paraphrased", "text"), "paraphrased", 6000),
         "reminders": string_list(_opt_list(raw, "reminders"), max=3, max_len=260),

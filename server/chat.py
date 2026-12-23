@@ -2,6 +2,7 @@
 from llm import generate_json
 from mock import mock_chat
 from normalize import ValidationError, is_obj, to_str
+from schemas import RawChatReply, validate_raw
 
 SYSTEM_PROMPT = (
     "You are WriteCoach, a warm English conversation practice partner for Indian college students. "
@@ -11,8 +12,7 @@ SYSTEM_PROMPT = (
 
 
 def normalize(raw):
-    if not is_obj(raw):
-        raise ValidationError("Reply is not an object.")
+    raw = validate_raw(RawChatReply, raw)
     return {
         "reply": to_str(raw.get("reply"), max=1200, required=True, name="reply"),
         "tip": to_str(raw.get("tip"), max=240),

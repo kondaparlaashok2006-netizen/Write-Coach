@@ -2,6 +2,7 @@
 from llm import generate_json
 from mock import mock_analyze
 from normalize import ValidationError, array, coalesce, is_obj, normalize_type, score, to_str
+from schemas import RawAnalyzeReply, validate_raw
 
 LANGUAGES = {
     "en": "English",
@@ -127,8 +128,7 @@ def apply_fixes(text, errors, accepted=None):
 
 
 def normalize_analyze(raw, source_text):
-    if not is_obj(raw):
-        raise ValidationError("The reply was not a JSON object.")
+    raw = validate_raw(RawAnalyzeReply, raw)
     s = raw.get("scores")
     if not is_obj(s):
         raise ValidationError('"scores" is missing.')
