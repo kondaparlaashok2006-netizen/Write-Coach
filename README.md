@@ -35,8 +35,10 @@ The layout uses a violet, marigold, raspberry and lilac palette — deep violet 
 ```
 writecoach/
 ├─ api/                     Vercel serverless entry point: index.py re-exports the Flask app
-├─ vercel.json              Vercel build settings, API rewrite and SPA fallback
-├─ requirements.txt         Vercel Python dependency (Flask)
+│  └─ requirements.txt      Flask for the Vercel function (same pin as server/requirements.txt)
+├─ vercel.json              Vercel build settings, API route and SPA fallback
+├─ requirements.txt         Flask for the project root on Vercel
+├─ .vercelignore            keeps node_modules, dist and .env out of Vercel uploads
 ├─ server/                  Python + Flask API
 │  ├─ app.py                routes, static hosting of client/dist, error handling, startup
 │  ├─ llm.py                Gemini / Groq calls, JSON parsing, validate + retry once
@@ -144,13 +146,13 @@ Open <http://localhost:5000>. The server looks for `client/dist` when it starts,
 
 ### Deploy to Vercel (optional)
 
-The repository root is the Vercel project root. `vercel.json` builds the client (`cd client && npm install && npm run build`, output `client/dist`), routes `/api/*` to the Python function `api/index.py` (which re-exports the Flask app from `server/app.py`) and falls back to `/index.html` for the single-page routes. `requirements.txt` at the root lists Flask for the function; `api/index.py` reads the same `server/*.py` code as local use.
+The repository root is the Vercel project root. `vercel.json` builds the client (`cd client && npm install && npm run build`, output `client/dist`), serves those files from Vercel's CDN, routes `/api/*` to the Python function `api/index.py` (which re-exports the Flask app from `server/app.py`, bundled via `includeFiles: "server/**"`) and falls back to `/index.html` for the single-page routes (`routes` with `handle: "filesystem"` so static files win). `api/requirements.txt` lists Flask for the function. `"framework": null` is important: without it Vercel auto-detects the project as a Flask app and packs the whole site into one function instead of serving the built client.
 
 1. Import the GitHub repository in Vercel (or run `vercel --prod` from this folder).
-2. Add the environment variables in **Project → Settings → Environment Variables** (never commit them): `GEMINI_API_KEY` and/or `GROQ_API_KEY`; optionally `GEMINI_MODEL`, `GROQ_MODEL` and `LLM_PROVIDER`. `server/.env` is gitignored and is not uploaded.
+2. Add the environment variables in **Project → Settings → Environment Variables** (never commit them): `GEMINI_API_KEY` and/or `GROQ_API_KEY`; optionally `GEMINI_MODEL`, `GROQ_MODEL` and `LLM_PROVIDER`. `server/.env` is gitignored and is not uploaded (`.vercelignore` also excludes it).
 3. Deploy, then check `https://<your-project>.vercel.app/api/health` — it should report `"configured": true` with the provider and model in use, and the app itself is at `https://<your-project>.vercel.app/`.
 
-The serverless function is given up to 60 seconds (`maxDuration` in `vercel.json`); the server already times out provider calls after 45 seconds.
+The deployed site is <https://write-coach.vercel.app>. The serverless function is given up to 60 seconds (`maxDuration` in `vercel.json`); the server already times out provider calls after 45 seconds.
 
 ### No API key? Use demo mode
 
