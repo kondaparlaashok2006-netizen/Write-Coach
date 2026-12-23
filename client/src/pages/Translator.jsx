@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { PageHead } from '../components/Ui.jsx';
 import { api, friendlyError } from '../lib/api.js';
-import { speak, stopSpeaking } from '../lib/speech.js';
+import { canListen, listen, speak, speechLang, stopSpeaking } from '../lib/speech.js';
 
 export const TRANSLATE_LANGUAGES = [
   ['en', 'English'],
@@ -46,13 +46,72 @@ export default function Translator() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [listening, setListening] = useState(false);
   const outputRef = useRef(null);
+  const stopListenRef = useRef(null);
 
   const overLimit = text.length > MAX_CHARS;
   const sameLanguage = source !== 'auto' && source === target;
+  const spokenCode = source === 'auto' ? 'en' : source;
+  const spokenName = languageName(spokenCode);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+      if (stopListenRef.current) stopListenRef.current();
+    };
+  }, []);
+
+  function stopListening() {
+    if (stopListenRef.current) {
+      stopListenRef.current();
+      stopListenRef.current = null;
+    }
+    setListening(false);
+  }
+
+  function toggleListen() {
+    if (listening) {
+      stopListening();
+      return;
+    }
+    if (!canListen()) {
+      setError('Voice input is not supported in this browser. Try Chrome or Edge, or type your text.');
+      return;
+    }
+    setError('');
+    stopSpeaking();
+    setSpeaking(false);
+    const base = text.trim() ? `${text.replace(/\s+$/, '')} ` : '';
+    setListening(true);
+    stopListenRef.current = listen({
+      lang: speechLang(spokenCode),
+      onTranscript: (transcript) => {
+        setText(base + transcript);
+        setResult(null);
+      },
+      onError: (err) => setError(err.message),
+      onEnd: () => {
+        setListening(false);
+        stopListenRef.current = null;
+      },
+    });
+  }
+
+  function changeSource(value) {
+    stopListening();
+    setSource(value);
+    setResult(null);
+  }
+
+  function changeTarget(value) {
+    setTarget(value);
+    setResult(null);
+  }
 
   async function handleTranslate() {
     if (loading) return;
+    stopListening();
     if (!text.trim()) {
       setError('Type or paste some text to translate.');
       return;
@@ -80,6 +139,7 @@ export default function Translator() {
 
   function handleSwap() {
     if (loading) return;
+    stopListening();
     const nextTarget = source === 'auto' ? result?.source || 'en' : source;
     const nextSource = target;
     stopSpeaking();
@@ -94,6 +154,7 @@ export default function Translator() {
   }
 
   function handleClear() {
+    stopListening();
     stopSpeaking();
     setSpeaking(false);
     setText('');
@@ -103,6 +164,7 @@ export default function Translator() {
   }
 
   function useSample() {
+    stopListening();
     setText(SAMPLE);
     setResult(null);
     setError('');
@@ -129,6 +191,7 @@ export default function Translator() {
     try {
       setSpeaking(true);
       speak(result.translation, {
+        lang: speechLang(result.target),
         onEnd: () => setSpeaking(false),
         onError: (err) => {
           setSpeaking(false);
@@ -154,7 +217,7 @@ export default function Translator() {
           <div className="translator-langs">
             <label className="translator-lang">
               <span className="field-label">From</span>
-              <select value={source} onChange={(e) => { setSource(e.target.value); setResult(null); }} aria-label="Source language">
+              <select value={source} onChange={(e) => changeSource(e.target.value)} aria-label="Source language">
                 <option value="auto">Auto-detect</option>
                 {TRANSLATE_LANGUAGES.map(([code, name]) => (
                   <option key={code} value={code}>
@@ -174,7 +237,7 @@ export default function Translator() {
             </button>
             <label className="translator-lang">
               <span className="field-label">To</span>
-              <select value={target} onChange={(e) => { setTarget(e.target.value); setResult(null); }} aria-label="Target language">
+              <select value={target} onChange={(e) => changeTarget(e.target.value)} aria-label="Target language">
                 {TRANSLATE_LANGUAGES.map(([code, name]) => (
                   <option key={code} value={code}>
                     {name}
@@ -214,6 +277,9 @@ export default function Translator() {
               {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="languages" size={16} />}
               {loading ? 'Translating…' : 'Translate'}
             </button>
+            <button type="button" className="btn btn-outline" onClick={toggleListen} disabled={loading}>
+              <Icon name="mic" size={16} /> {listening ? 'Stop listening' : 'Voice input'}
+            </button>
             <button type="button" className="btn btn-ghost" onClick={useSample} disabled={loading}>
               Try a sample
             </button>
@@ -221,6 +287,13 @@ export default function Translator() {
               Clear
             </button>
           </div>
+
+          {listening ? (
+            <p className="field-note listening" role="status">
+              <span className="pulse-dot" aria-hidden="true" /> Listening in {spokenName}… speak now, then press “Stop listening”.
+              {source === 'auto' ? ' Pick a From language to speak in another language.' : ''}
+            </p>
+          ) : null}
 
           <p className="field-note" id="translator-note">
             <Icon name="info" size={12} /> Translations may contain errors, especially with idioms or technical terms — review the result before you
@@ -264,7 +337,12 @@ export default function Translator() {
                 <button type="button" className="btn btn-outline btn-sm" onClick={handleCopy}>
                   <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Copied' : 'Copy translation'}
                 </button>
-                <button type="button" className="btn btn-outline btn-sm" onClick={handleSpeak}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleSpeak}
+                  title={`Read the translation aloud in ${result.target_language}`}
+                >
                   <Icon name="speaker" size={14} /> {speaking ? 'Stop' : 'Read aloud'}
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={handleSwap} title="Put the translation in the box and swap the languages">
@@ -272,7 +350,8 @@ export default function Translator() {
                 </button>
               </div>
               <p className="field-note">
-                <Icon name="info" size={12} /> Read aloud uses your browser’s speech voices and may be unavailable for some languages.
+                <Icon name="info" size={12} /> Voice input uses your microphone; read aloud uses your browser’s {result.target_language} voice when
+                one is installed, so some languages may be unavailable.
               </p>
             </>
           ) : (

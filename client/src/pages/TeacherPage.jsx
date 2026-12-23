@@ -101,7 +101,7 @@ export default function TeacherPage() {
     <PageHead
       kicker="For teachers"
       title="Teacher dashboard"
-      lede="Real class progress, using only data from students who joined your class and chose to share. There is no sample or made-up data here."
+      lede="Real class progress from students who joined your class and chose to share."
     />
   );
 
@@ -160,14 +160,6 @@ export default function TeacherPage() {
     <div className="page-teacher">
       {head}
 
-      <p className="sample-note" role="note">
-        <Icon name="info" size={16} />
-        <span>
-          <strong>Real data only.</strong> Every number on this page comes from students who joined one of your classes and switched on sharing on
-          their Class page. Students who have not shared, or have left the class, are not counted — and no student’s full text is shown here.
-        </span>
-      </p>
-
       {error ? (
         <p className="notice-warn" role="alert">
           {error}{' '}
@@ -175,6 +167,36 @@ export default function TeacherPage() {
             Try again
           </button>
         </p>
+      ) : null}
+
+      {data ? (
+        <section className="card teacher-flow" aria-label="How your class numbers connect">
+          <div className="teacher-flow-node">
+            <span className="teacher-flow-label">Classes</span>
+            <strong className="teacher-flow-value">{classes.length}</strong>
+          </div>
+          <span className="teacher-flow-arrow" aria-hidden="true">
+            →
+          </span>
+          <div className="teacher-flow-node">
+            <span className="teacher-flow-label">Students joined</span>
+            <strong className="teacher-flow-value">{data.joined}</strong>
+          </div>
+          <span className="teacher-flow-arrow" aria-hidden="true">
+            →
+          </span>
+          <div className={`teacher-flow-node${data.shared > 0 ? ' is-shared' : ''}`}>
+            <span className="teacher-flow-label">Sharing scores</span>
+            <strong className="teacher-flow-value">{data.shared}</strong>
+          </div>
+          <span className="teacher-flow-arrow" aria-hidden="true">
+            →
+          </span>
+          <div className="teacher-flow-node">
+            <span className="teacher-flow-label">Checks reviewed</span>
+            <strong className="teacher-flow-value">{data.checks}</strong>
+          </div>
+        </section>
       ) : null}
 
       <section className="card teacher-classes-card">
@@ -192,8 +214,16 @@ export default function TeacherPage() {
               <li key={c.id} className="teacher-class-item">
                 <div className="teacher-class-info">
                   <strong>{c.name}</strong>
-                  <span className="muted small">
-                    {c.students} joined · {c.shared} sharing scores
+                  <span className="teacher-class-stats">
+                    <span className="teacher-class-stat">
+                      <Icon name="users" size={13} /> {c.students} {c.students === 1 ? 'student' : 'students'} joined
+                    </span>
+                    <span className="teacher-class-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span className={`teacher-class-stat${c.shared > 0 ? ' is-shared' : ''}`}>
+                      <Icon name="chart" size={13} /> {c.shared} sharing scores
+                    </span>
                   </span>
                 </div>
                 <div className="teacher-class-code">
@@ -285,7 +315,7 @@ export default function TeacherPage() {
             <div className="card kpi-card">
               <span className="kpi-label">Most flagged type</span>
               <strong className="kpi-value">{topType ? topType.type : '—'}</strong>
-              <span className="kpi-sub">{topType ? `${topType.count} times` : 'no mistakes flagged yet'}</span>
+              <span className="kpi-sub">{topType ? `${topType.count} ${topType.count === 1 ? 'time' : 'times'}` : 'no mistakes flagged yet'}</span>
             </div>
           </div>
 
